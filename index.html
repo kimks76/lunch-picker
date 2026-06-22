@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="점심 뭐먹지" />
+  <meta name="theme-color" content="#F7F5F2" />
+  <title>점심 뭐먹지</title>
+  <link rel="manifest" href="manifest.json" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      background: #F7F5F2;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      padding: 48px 20px 40px;
+      font-family: 'Apple SD Gothic Neo', 'Pretendard', 'Noto Sans KR', sans-serif;
+    }
+    .header { text-align: center; margin-bottom: 36px; }
+    .eyebrow {
+      font-size: 11px;
+      letter-spacing: 0.2em;
+      color: #999;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+      font-weight: 500;
+    }
+    h1 {
+      font-size: 32px;
+      font-weight: 800;
+      color: #1A1A1A;
+      letter-spacing: -0.5px;
+      line-height: 1.1;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      width: 100%;
+      max-width: 360px;
+      margin-bottom: 28px;
+    }
+    .cat-btn {
+      padding: 16px 8px;
+      border-radius: 14px;
+      border: 2px solid transparent;
+      background: #FFF;
+      color: #555;
+      font-weight: 500;
+      font-size: 15px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      font-family: inherit;
+    }
+    .cat-btn .dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: #DDD;
+      transition: background 0.15s ease;
+    }
+    .result-box {
+      width: 100%;
+      max-width: 360px;
+      min-height: 140px;
+      border-radius: 20px;
+      background: #EFEFEF;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      margin-bottom: 16px;
+      transition: background 0.3s ease, box-shadow 0.3s ease;
+    }
+    .result-label {
+      font-size: 11px;
+      letter-spacing: 0.15em;
+      font-weight: 600;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+    .result-text {
+      font-size: 36px;
+      font-weight: 800;
+      letter-spacing: -1px;
+    }
+    .hint {
+      font-size: 15px;
+      color: #BBB;
+    }
+    .cta {
+      width: 100%;
+      max-width: 360px;
+      padding: 18px;
+      border-radius: 16px;
+      border: none;
+      background: #CCC;
+      color: #FFF;
+      font-size: 17px;
+      font-weight: 700;
+      cursor: not-allowed;
+      transition: all 0.2s ease;
+      letter-spacing: -0.2px;
+      font-family: inherit;
+    }
+    .cta.active { cursor: pointer; }
+    .spin-count {
+      margin-top: 16px;
+      font-size: 12px;
+      color: #AAA;
+    }
+    @keyframes popIn {
+      0% { transform: scale(0.8); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .pop { animation: popIn 0.2s ease; }
+  </style>
+</head>
+<body>
+
+<div class="header">
+  <div class="eyebrow">오늘 점심</div>
+  <h1>뭐 먹을까?</h1>
+</div>
+
+<div class="grid" id="grid"></div>
+
+<div class="result-box" id="resultBox">
+  <p class="hint" id="hintText">위에서 카테고리를 선택하세요</p>
+  <div class="result-label" id="resultLabel" style="display:none"></div>
+  <div class="result-text" id="resultText" style="display:none"></div>
+</div>
+
+<button class="cta" id="ctaBtn" onclick="roll()">오늘 메뉴 뽑기</button>
+<p class="spin-count" id="spinCount"></p>
+
+<script>
+  const menuData = {
+    한식: ["된장찌개","김치찌개","비빔밥","순두부찌개","갈비탕","삼겹살","제육볶음","냉면","육개장","고등어조림"],
+    중식: ["짜장면","짬뽕","탕수육","마파두부","볶음밥","깐풍기","유산슬","양장피","팔보채","동파육"],
+    일식: ["라멘","초밥","돈카츠","우동","소바","규동","오야코동","텐동","나베","야키토리"],
+    양식: ["파스타","스테이크","리조또","피자","햄버거","샌드위치","샐러드","크림수프","그라탕","오믈렛"],
+    분식: ["떡볶이","순대","튀김","김밥","라볶이","치즈김밥","쫄면","어묵","핫도그","납작만두"],
+    아시안: ["쌀국수","팟타이","마라탕","분짜","카레","나시고랭","반미","딤섬","똠양꿍","반쎄오"],
+  };
+
+  const colors = {
+    한식: { bg:"#FFF5F0", active:"#E8522A", text:"#7A2810", dot:"#E8522A" },
+    중식: { bg:"#FFF8F0", active:"#D4821A", text:"#7A4A10", dot:"#D4821A" },
+    일식: { bg:"#F0F4FF", active:"#2A5CE8", text:"#102878", dot:"#2A5CE8" },
+    양식: { bg:"#F0FFF4", active:"#1A9E4A", text:"#0A5228", dot:"#1A9E4A" },
+    분식: { bg:"#FDF0FF", active:"#9A2AE8", text:"#4A1078", dot:"#9A2AE8" },
+    아시안: { bg:"#F0FAFF", active:"#0A8FD4", text:"#084A70", dot:"#0A8FD4" },
+  };
+
+  let selected = null;
+  let spinCount = 0;
+  let spinning = false;
+
+  // Build category buttons
+  const grid = document.getElementById('grid');
+  Object.keys(menuData).forEach(cat => {
+    const btn = document.createElement('button');
+    btn.className = 'cat-btn';
+    btn.id = 'cat-' + cat;
+    btn.innerHTML = `<span class="dot" id="dot-${cat}"></span>${cat}`;
+    btn.onclick = () => selectCat(cat);
+    grid.appendChild(btn);
+  });
+
+  function selectCat(cat) {
+    // Reset previous
+    if (selected) {
+      const prev = document.getElementById('cat-' + selected);
+      const c = colors[selected];
+      prev.style.border = '2px solid transparent';
+      prev.style.background = '#FFF';
+      prev.style.color = '#555';
+      prev.style.fontWeight = '500';
+      prev.style.boxShadow = '0 1px 4px rgba(0,0,0,0.06)';
+      document.getElementById('dot-' + selected).style.background = '#DDD';
+    }
+    selected = cat;
+    const c = colors[cat];
+    const btn = document.getElementById('cat-' + cat);
+    btn.style.border = `2px solid ${c.active}`;
+    btn.style.background = c.bg;
+    btn.style.color = c.text;
+    btn.style.fontWeight = '700';
+    btn.style.boxShadow = `0 4px 16px ${c.active}30`;
+    document.getElementById('dot-' + cat).style.background = c.dot;
+
+    // Update result box
+    const box = document.getElementById('resultBox');
+    box.style.background = c.bg;
+    box.style.boxShadow = 'none';
+    document.getElementById('hintText').style.display = 'block';
+    document.getElementById('hintText').style.color = c.text;
+    document.getElementById('hintText').style.opacity = '0.5';
+    document.getElementById('hintText').textContent = '버튼을 눌러 메뉴를 뽑아보세요';
+    document.getElementById('resultLabel').style.display = 'none';
+    document.getElementById('resultText').style.display = 'none';
+
+    // Update CTA
+    const cta = document.getElementById('ctaBtn');
+    cta.style.background = c.active;
+    cta.style.boxShadow = `0 6px 20px ${c.active}50`;
+    cta.classList.add('active');
+    cta.textContent = '오늘 메뉴 뽑기';
+  }
+
+  function roll() {
+    if (!selected || spinning) return;
+    spinning = true;
+    const c = colors[selected];
+    const menus = menuData[selected];
+    const box = document.getElementById('resultBox');
+    const hint = document.getElementById('hintText');
+    const label = document.getElementById('resultLabel');
+    const text = document.getElementById('resultText');
+    const cta = document.getElementById('ctaBtn');
+
+    hint.style.display = 'none';
+    label.style.display = 'block';
+    label.style.color = c.active;
+    label.textContent = selected;
+    text.style.display = 'block';
+    text.style.color = c.text;
+    cta.textContent = '고르는 중...';
+
+    let count = 0;
+    const total = 14;
+    const interval = setInterval(() => {
+      count++;
+      text.textContent = menus[Math.floor(Math.random() * menus.length)];
+      text.className = 'result-text';
+      if (count >= total) {
+        clearInterval(interval);
+        spinning = false;
+        spinCount++;
+        text.className = 'result-text pop';
+        box.style.boxShadow = `0 8px 32px ${c.active}25`;
+        cta.textContent = '다시 뽑기';
+        document.getElementById('spinCount').textContent = `${spinCount}번 뽑았어요`;
+      }
+    }, 80);
+  }
+</script>
+</body>
+</html>
